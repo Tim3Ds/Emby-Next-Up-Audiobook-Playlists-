@@ -62,7 +62,7 @@ namespace EmbyNextUpPlugin
 
         // Note: in Emby 4.10 BasePlugin.Version is not overridable;
         // the reported version comes from the assembly version,
-        // which the project pins to 0.1.0.
+        // which the project pins to 0.1.1.
 
         private void OnUserDataSaved(object sender, UserDataSaveEventArgs e)
         {

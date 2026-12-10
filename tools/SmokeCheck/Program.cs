@@ -7,6 +7,13 @@ using System.Reflection;
 // Reflection-only smoke check of the built plugin assembly against
 // the Emby 4.10 reference assemblies. Does NOT execute plugin code
 // and does NOT prove runtime behaviour inside a live Emby server.
+// Usage: SmokeCheck <plugin.dll> <dir with Emby reference DLLs>
+//
+// Since v0.1.1 the plugin is ONE self-contained assembly: the rules
+// engine is compiled in, because Emby loads plugins-folder DLLs in
+// isolation and a separate EmbyNextUpPlugin.Core.dll reference does
+// not resolve at runtime (the v0.1.0 FileNotFoundException). The
+// checks below pin that shape so it cannot regress silently.
 internal static class Program
 {
     private static int _failures;
@@ -20,10 +27,9 @@ internal static class Program
     private static int Main(string[] args)
     {
         var pluginPath = args[0];
-        var corePath = args[1];
-        var refDir = args[2];
+        var refDir = args[1];
 
-        var paths = new List<string> { pluginPath, corePath };
+        var paths = new List<string> { pluginPath };
         paths.AddRange(Directory.GetFiles(refDir, "*.dll"));
         var runtimeDir = Directory.GetDirectories(
             Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
@@ -34,7 +40,6 @@ internal static class Program
 
         var ctx = new MetadataLoadContext(new PathAssemblyResolver(paths));
         var pluginAsm = ctx.LoadFromAssemblyPath(pluginPath);
-        var coreAsm = ctx.LoadFromAssemblyPath(corePath);
 
         // Every reference of the plugin assembly must resolve.
         foreach (var refName in pluginAsm.GetReferencedAssemblies())
@@ -64,10 +69,15 @@ internal static class Program
         Check("RefreshNextUpTask implements IScheduledTask",
             task.GetInterfaces().Any(i => i.FullName == "MediaBrowser.Model.Tasks.IScheduledTask"));
 
-        var engine = coreAsm.GetType("EmbyNextUpPlugin.Core.NextUpEngine");
-        Check("Core NextUpEngine exists", engine != null);
-        Check("Core has no Emby references",
-            coreAsm.GetReferencedAssemblies().All(r => r.Name != null && !r.Name.StartsWith("MediaBrowser") && !r.Name.StartsWith("Emby")));
+        // Single-assembly shape (the v0.1.1 fix): no reference to a
+        // separate Core assembly, and the engine types live inside
+        // the plugin assembly itself.
+        Check("Plugin has NO reference to EmbyNextUpPlugin.Core",
+            pluginAsm.GetReferencedAssemblies().All(r => r.Name != "EmbyNextUpPlugin.Core"));
+        var engine = pluginAsm.GetType("EmbyNextUpPlugin.Core.NextUpEngine");
+        Check("NextUpEngine exists inside the plugin assembly", engine != null);
+        var dto = pluginAsm.GetType("EmbyNextUpPlugin.Core.AudioItemDto");
+        Check("AudioItemDto exists inside the plugin assembly", dto != null);
 
         Console.WriteLine();
         Console.WriteLine(_failures == 0 ? "SMOKE CHECK PASSED" : _failures + " SMOKE CHECK(S) FAILED");

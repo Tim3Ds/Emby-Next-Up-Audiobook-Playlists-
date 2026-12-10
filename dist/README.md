@@ -7,7 +7,7 @@ Emby Audiobook Player app — same series rules, same picks — so the shelf now
 exists in Emby itself (web UI, Emby apps) for every account, each computed
 from that account's own listening progress.
 
-- Plugin version: 0.1.0
+- Plugin version: 0.1.1
 - Target server: Emby Server 4.10 (developed against the 4.10.0.24-beta2
   reference assemblies; TK Emby runs 4.10.3.0)
 - Plugin GUID: `41EB9895-F55C-4190-BDA7-AB43129D52F6`
@@ -85,22 +85,33 @@ For each series with at least two books (and two distinct numbers):
 
 ## Install
 
-1. Take `EmbyNextUpPlugin-v0.1.0.dll` and `EmbyNextUpPlugin.Core.dll`
-   from `dist/` (or the release zip — both DLLs are required; the Core
-   assembly holds the rules engine).
-2. Copy both into Emby's **plugins folder**: the `plugins` directory
-   inside Emby's config/data folder (Dashboard → Settings → Paths
-   shows the exact location on your install; on tkserver it is the
-   `plugins` folder under the Emby config directory).
-   The main DLL may be renamed to `EmbyNextUpPlugin.dll` if preferred;
-   its identity is internal. Do not rename the Core DLL.
-3. **Restart Emby Server.**
-4. Check Dashboard → Plugins for **Next Up in Series Playlists**, and
-   the server log for lines tagged `EmbyNextUpPlugin`.
-5. Optionally run the scheduled task once (above) instead of waiting
-   for the startup run.
+The plugin is a **single self-contained DLL** — the rules engine is
+compiled into it. (v0.1.0 shipped the engine as a second
+`EmbyNextUpPlugin.Core.dll`; Emby loads plugins-folder DLLs in
+isolation, the cross-reference never resolved, and every refresh
+failed with `FileNotFoundException` — no playlists were created.
+v0.1.1 fixes that by shipping one assembly.)
 
-To uninstall: remove both DLLs from the plugins folder and restart.
+1. Take `EmbyNextUpPlugin-v0.1.1.dll` from `dist/` (or the release
+   zip, which contains just that DLL and this README).
+2. **Upgrading from v0.1.0?** First delete
+   `EmbyNextUpPlugin-v0.1.0.dll` **and** `EmbyNextUpPlugin.Core.dll`
+   from the plugins folder, so only the new single DLL remains.
+3. Copy the DLL into Emby's **plugins folder**: the `plugins`
+   directory inside Emby's config/data folder (Dashboard → Settings →
+   Paths shows the exact location on your install; on tkserver it is
+   the `plugins` folder under the Emby config directory).
+   The DLL may be renamed to `EmbyNextUpPlugin.dll` if preferred;
+   its identity is internal.
+4. **Restart Emby Server.** The startup refresh should create the
+   per-user **Next Up in Series** playlists on its own.
+5. Check Dashboard → Plugins for **Next Up in Series Playlists**, and
+   the server log for lines tagged `EmbyNextUpPlugin`. If the
+   playlists don't appear, run the scheduled task manually
+   (Dashboard → Scheduled Tasks → "Refresh Next Up in Series
+   playlists") and check the log again.
+
+To uninstall: remove the DLL from the plugins folder and restart.
 The playlists it created stay behind (they are ordinary playlists —
 delete them in Emby if unwanted). A small state file,
 `managed-playlists.txt`, is kept in the plugin's data folder; it only
@@ -117,12 +128,16 @@ Rename yours if you want it left alone.
 
 ## Known limitations
 
-- **Not yet run against a live server.** v0.1.0 is verified by
+- **v0.1.1 not yet verified on a live server.** v0.1.0's first live
+  install (tkserver, 2026-12-10) is what exposed the two-DLL loading
+  failure described under Install; the plugin loaded and its task
+  ran, but no refresh could complete. v0.1.1 is verified by
   compilation against the real Emby 4.10 assemblies, a reflection
-  smoke check of the built DLL, and a fixture test-suite for the
-  rules engine (17 checks, including every case below). The first
-  install on tkserver is the first live run — watch the log on the
-  first refresh.
+  smoke check of the built DLL (including: no reference to a
+  separate Core assembly, engine types present inside the plugin
+  assembly), and a fixture test-suite for the rules engine
+  (17 checks, including every case below). Watch the log on the
+  first refresh after upgrading.
 - **Faithful to the app, quirks included.** On the real library
   (checked 2026-12-09), Star Force Universe's pick is Book 35, not
   Book 32: the files for Books 32–34 don't carry the
@@ -142,7 +157,7 @@ Rename yours if you want it left alone.
 - The scan is a full pass over the audiobooks library per user
   (about 3.5k items on tkserver) — trivial at the 6-hour cadence and
   for one user per progress event, but it is not incremental.
-- No configuration UI in 0.1.0: the playlist name, rules and cadence
+- No configuration UI in 0.1.1: the playlist name, rules and cadence
   are fixed, mirroring the app.
 
 ## Building
@@ -158,14 +173,25 @@ Layout:
 
 - `src/EmbyNextUpPlugin.Core` — the pure rules engine (no Emby
   references): DTOs + `NextUpEngine`, a line-for-line port of the
-  app's `computeNextUp`.
+  app's `computeNextUp`. This project is the engine's single source
+  and what the tests exercise; it is **not** shipped as its own DLL.
 - `src/EmbyNextUpPlugin` — the Emby adapter: `Plugin` (entry point,
   progress-event debounce), `RefreshNextUpTask` (the scheduled task),
   `NextUpPlaylistRefresher` (item/user mapping + playlist
-  reconciliation).
+  reconciliation). The Core sources are linked into this project and
+  compiled into the one shipped assembly (see Install for why).
 - `tests/EmbyNextUpPlugin.Core.Tests` — console fixture harness for
   the rules (album route, decimal path books, chapter-split
   exclusion, out-of-order played items, completed series, mid-book
   progress, route precedence, ordering).
 - `tools/SmokeCheck` — reflection-only verification of the built
   plugin assembly against the Emby 4.10 references.
+
+## Changelog
+
+- **0.1.1** — Fixed: single-assembly build. v0.1.0 shipped the rules
+  engine as a separate `EmbyNextUpPlugin.Core.dll`, which Emby could
+  not resolve at runtime (plugins-folder DLLs load in isolation), so
+  every refresh threw `FileNotFoundException` and no playlists were
+  created. The engine is now compiled into the one plugin DLL.
+- **0.1.0** — Initial release (two-DLL packaging; superseded).
