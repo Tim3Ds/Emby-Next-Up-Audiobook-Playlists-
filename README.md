@@ -128,16 +128,18 @@ Rename yours if you want it left alone.
 
 ## Known limitations
 
-- **v0.1.1 not yet verified on a live server.** v0.1.0's first live
-  install (tkserver, 2026-12-10) is what exposed the two-DLL loading
-  failure described under Install; the plugin loaded and its task
-  ran, but no refresh could complete. v0.1.1 is verified by
-  compilation against the real Emby 4.10 assemblies, a reflection
-  smoke check of the built DLL (including: no reference to a
-  separate Core assembly, engine types present inside the plugin
-  assembly), and a fixture test-suite for the rules engine
-  (17 checks, including every case below). Watch the log on the
-  first refresh after upgrading.
+- **Verified live on tkserver (2026-12-10).** v0.1.0's first live
+  install is what exposed the two-DLL loading failure described
+  under Install; the plugin loaded and its task ran, but no refresh
+  could complete. v0.1.1 (single assembly) was then installed and
+  the server restarted: the plugin loaded as 0.1.1.0, the startup
+  refresh completed, and the owner's "Next Up in Series" playlist
+  was created with 6 books. Also verified by compilation against
+  the real Emby 4.10 assemblies, a reflection smoke check of the
+  built DLL (including: no reference to a separate Core assembly,
+  engine types present inside the plugin assembly), and a fixture
+  test-suite for the rules engine (17 checks, including every case
+  below).
 - **Faithful to the app, quirks included.** On the real library
   (checked 2026-12-09), Star Force Universe's pick is Book 35, not
   Book 32: the files for Books 32–34 don't carry the
